@@ -113,11 +113,10 @@
         },
         "burglary": {
             "title": "Alarme de intrusão: {zone}",
-            "description": "Zona **{zone}** disparou um alarme de intrusão.",
             "fix_flow": {
                 "step": {
                     "init": {
-                        "description": "Digite o código PIN para desarmar o alarme.",
+                        "description": "Zona **{zone}** disparou um alarme de intrusão. Digite o código PIN para desarmar o alarme.",
                         "data": {
                             "pin": "Código PIN"
                         }

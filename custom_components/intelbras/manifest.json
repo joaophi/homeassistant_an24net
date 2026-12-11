@@ -1,16 +1,18 @@
 {
   "domain": "intelbras",
   "name": "Alarme Intelbras",
-  "codeowners": ["@joaophi"],
+  "codeowners": [
+    "@joaophi"
+  ],
   "config_flow": true,
-  "integration_type": "hub",
   "dependencies": [],
   "documentation": "https://github.com/joaophi/homeassistant_an24net",
-  "issue_tracker": "https://github.com/joaophi/homeassistant_an24net/issues",
   "homekit": {},
+  "integration_type": "hub",
   "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/joaophi/homeassistant_an24net/issues",
   "requirements": [],
   "ssdp": [],
-  "zeroconf": [],
-  "version": "0.1.36"
+  "version": "0.1.36",
+  "zeroconf": []
 }
