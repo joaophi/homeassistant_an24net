@@ -1,7 +1,9 @@
 {
     "config": {
         "abort": {
-            "already_configured": "Device is already configured"
+            "already_configured": "Device is already configured",
+            "reauth_successful": "Re-authentication was successful",
+            "reconfigure_successful": "Re-configuration was successful"
         },
         "error": {
             "cannot_connect": "Failed to connect",
@@ -28,6 +30,13 @@
                     "pin": "PIN code",
                     "port": "Port",
                     "require_code": "Require PIN code"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Authentication expired",
+                "description": "The alarm panel {name} rejected the stored PIN. Enter the current PIN.",
+                "data": {
+                    "pin": "PIN code"
                 }
             }
         }

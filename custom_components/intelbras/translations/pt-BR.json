@@ -1,7 +1,9 @@
 {
     "config": {
         "abort": {
-            "already_configured": "Dispositivo já configurado"
+            "already_configured": "Dispositivo já configurado",
+            "reauth_successful": "Reautenticação realizada com sucesso",
+            "reconfigure_successful": "Reconfiguração realizada com sucesso"
         },
         "error": {
             "cannot_connect": "Falha ao conectar",
@@ -28,6 +30,13 @@
                     "pin": "Código PIN",
                     "port": "Porta",
                     "require_code": "Exigir código PIN"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Autenticação expirada",
+                "description": "A central {name} recusou o PIN salvo. Digite o PIN atual.",
+                "data": {
+                    "pin": "Código PIN"
                 }
             }
         }

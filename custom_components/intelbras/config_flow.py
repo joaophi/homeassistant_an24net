@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import probatio
@@ -44,6 +45,9 @@ STEP_RECONFIGURE_DATA_SCHEMA = probatio.Schema(
         probatio.Required(CONF_REQUIRE_CODE): bool,
     }
 )
+
+
+STEP_REAUTH_DATA_SCHEMA = probatio.Schema({probatio.Required(CONF_PIN): str})
 
 
 class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -155,6 +159,39 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_REQUIRE_CODE: entry.options.get(CONF_REQUIRE_CODE, True),
                 },
             ),
+            errors=errors,
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start reauth when the panel rejects the stored PIN."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the new PIN and test it against the panel."""
+        entry: ConfigEntry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            _, error = await self._test_connection(
+                entry.data[CONF_HOST],
+                entry.data[CONF_PORT],
+                entry.data[CONF_MAC],
+                user_input[CONF_PIN],
+            )
+            if error:
+                errors["base"] = error
+            else:
+                return self.async_update_reload_and_abort(  # pyright: ignore[reportUnknownMemberType]
+                    entry, data_updates={CONF_PIN: user_input[CONF_PIN]}
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=STEP_REAUTH_DATA_SCHEMA,
+            description_placeholders={"name": entry.title},
             errors=errors,
         )
 
