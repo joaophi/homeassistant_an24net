@@ -1,6 +1,9 @@
 {
   "domain": "intelbras",
   "name": "Alarme Intelbras",
+  "categories": [
+    "security_safety.alarm_systems"
+  ],
   "codeowners": [
     "@joaophi"
   ],
