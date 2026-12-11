@@ -6,10 +6,10 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import AMTCoordinator
+from .entity import AMTEntity, translate_errors
 
 PARALLEL_UPDATES = 0
 
@@ -35,6 +35,8 @@ async def async_setup_entry(
             if zone["enabled"]
         }
         new_devices = current_devices - enabled_zones
+        # Forget disabled zones, so their entities come back if re-enabled
+        enabled_zones.intersection_update(current_devices)
         enabled_zones.update(new_devices)
         for i in new_devices:
             async_add_entities([AMTAnnulledSwitch(config_entry.runtime_data, i)])
@@ -45,25 +47,24 @@ async def async_setup_entry(
     )
 
 
-class AMTPGMSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class AMTPGMSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     def __init__(self, coordinator: AMTCoordinator) -> None:
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.mac}_pgm"
-        self._attr_has_entity_name = True
+        super().__init__(coordinator, key="pgm")
         self._attr_translation_key = "pgm"
-        self._attr_device_info = coordinator.device_info
 
         self._attr_is_on = coordinator.data["status"]["pgm"]
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the entity on."""
-        await self.coordinator.client.pgm(on=True)
+        with translate_errors():
+            await self.coordinator.client.pgm(on=True)
         self._attr_is_on = True
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the entity off."""
-        await self.coordinator.client.pgm(on=False)
+        with translate_errors():
+            await self.coordinator.client.pgm(on=False)
         self._attr_is_on = False
         self.async_write_ha_state()
 
@@ -74,15 +75,12 @@ class AMTPGMSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):  # pyright:
         self.async_write_ha_state()
 
 
-class AMTAnnulledSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class AMTAnnulledSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     def __init__(self, coordinator: AMTCoordinator, index: int) -> None:
-        super().__init__(coordinator, context=index)
+        super().__init__(coordinator, key="annulled", zone=index)
         self._index = index
-        self._attr_unique_id = f"{coordinator.mac}_zone_{index + 1:02}_annulled"
-        self._attr_has_entity_name = True
         self._attr_translation_key = "annulled"
         self._attr_entity_category = EntityCategory.CONFIG
-        self._attr_device_info = coordinator.zone_device_info(index)
 
         self._attr_is_on = coordinator.data["status"]["zones"][index]["annulled"]
 
@@ -103,7 +101,8 @@ class AMTAnnulledSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):  # pyr
             if zone["annulled"]
         ]
         annuled.append(self._index + 1)
-        await self.coordinator.client.bypass(annuled)
+        with translate_errors():
+            await self.coordinator.client.bypass(annuled)
         self._attr_is_on = True
         self.async_write_ha_state()
 
@@ -116,7 +115,8 @@ class AMTAnnulledSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):  # pyr
         ]
         if (self._index + 1) in annuled:
             annuled.remove(self._index + 1)
-        await self.coordinator.client.bypass(annuled)
+        with translate_errors():
+            await self.coordinator.client.bypass(annuled)
         self._attr_is_on = False
         self.async_write_ha_state()
 
@@ -128,16 +128,13 @@ class AMTAnnulledSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):  # pyr
         self.async_write_ha_state()
 
 
-class AMTDisableUpstreamSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class AMTDisableUpstreamSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     """Switch to disable proxy upstream push forwarding to Intelbras cloud."""
 
     def __init__(self, coordinator: AMTCoordinator) -> None:
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.mac}_disable_upstream"
-        self._attr_has_entity_name = True
+        super().__init__(coordinator, key="disable_upstream")
         self._attr_translation_key = "disable_upstream"
         self._attr_entity_category = EntityCategory.CONFIG
-        self._attr_device_info = coordinator.device_info
         self._attr_is_on = not coordinator.data["status"]["upstream_push"]
 
     def _check_proxy(self) -> None:
@@ -150,14 +147,16 @@ class AMTDisableUpstreamSwitch(CoordinatorEntity[AMTCoordinator], SwitchEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Disable upstream push forwarding."""
         self._check_proxy()
-        await self.coordinator.client.set_upstream_push(enabled=False)
+        with translate_errors():
+            await self.coordinator.client.set_upstream_push(enabled=False)
         self._attr_is_on = True
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Enable upstream push forwarding."""
         self._check_proxy()
-        await self.coordinator.client.set_upstream_push(enabled=True)
+        with translate_errors():
+            await self.coordinator.client.set_upstream_push(enabled=True)
         self._attr_is_on = False
         self.async_write_ha_state()
 

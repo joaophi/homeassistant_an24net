@@ -17,11 +17,20 @@
                     "mac": "MAC",
                     "pin": "Código PIN",
                     "port": "Porta"
+                },
+                "data_description": {
+                    "host": "Servidor da nuvem Intelbras (amt.intelbras.com.br), ou o nome ou IP do seu proxy local.",
+                    "mac": "Endereço MAC da central de alarme.",
+                    "pin": "Código PIN usado para armar e desarmar a central.",
+                    "port": "Porta TCP do servidor acima (9009 tanto para a nuvem quanto para o proxy)."
                 }
             },
             "options": {
                 "data": {
                     "require_code": "Exigir código PIN"
+                },
+                "data_description": {
+                    "require_code": "Pedir o PIN no Home Assistant para armar, desarmar ou disparar. Desligado, usa o PIN salvo."
                 }
             },
             "reconfigure": {
@@ -30,6 +39,12 @@
                     "pin": "Código PIN",
                     "port": "Porta",
                     "require_code": "Exigir código PIN"
+                },
+                "data_description": {
+                    "host": "Servidor da nuvem Intelbras (amt.intelbras.com.br), ou o nome ou IP do seu proxy local.",
+                    "pin": "Código PIN usado para armar e desarmar a central.",
+                    "port": "Porta TCP do servidor acima (9009 tanto para a nuvem quanto para o proxy).",
+                    "require_code": "Pedir o PIN no Home Assistant para armar, desarmar ou disparar. Desligado, usa o PIN salvo."
                 }
             },
             "reauth_confirm": {
@@ -37,6 +52,9 @@
                 "description": "A central {name} recusou o PIN salvo. Digite o PIN atual.",
                 "data": {
                     "pin": "Código PIN"
+                },
+                "data_description": {
+                    "pin": "Código PIN usado para armar e desarmar a central."
                 }
             }
         }
@@ -46,6 +64,9 @@
             "init": {
                 "data": {
                     "require_code": "Exigir código PIN"
+                },
+                "data_description": {
+                    "require_code": "Pedir o PIN no Home Assistant para armar, desarmar ou disparar. Desligado, usa o PIN salvo."
                 }
             }
         }
@@ -114,6 +135,15 @@
         },
         "not_proxied": {
             "message": "Não conectado através do proxy"
+        },
+        "code_required": {
+            "message": "É necessário informar o código PIN"
+        },
+        "communication_error": {
+            "message": "Erro ao comunicar com a central de alarme: {error}"
+        },
+        "update_failed": {
+            "message": "Erro ao atualizar os dados da central de alarme: {error}"
         }
     }
 }

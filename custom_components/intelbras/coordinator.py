@@ -145,10 +145,14 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
             sw_version=str(self.data["status"]["version"]),
         )
 
+    def zone_identifier(self, index: int) -> tuple[str, str]:
+        """Device registry identifier of a zone (0-based index)."""
+        return (DOMAIN, f"{self.mac}_zone_{index + 1:02}")
+
     def zone_device_info(self, index: int) -> DeviceInfo:
         """Device info for a zone (0-based index), linked to the panel."""
         return DeviceInfo(
-            identifiers={(DOMAIN, f"{self.mac}_zone_{index + 1:02}")},
+            identifiers={self.zone_identifier(index)},
             name=self.data["messages"]["zones"][index] or f"Zone {index + 1:02}",
             via_device_id=self.hub_device_id,
         )
@@ -310,7 +314,11 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
             raise ConfigEntryAuthFailed from ex
         except Exception as ex:
             self.__last_failed = True
-            raise UpdateFailed("Erro ao atualizar os dados") from ex
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(ex) or type(ex).__name__},
+            ) from ex
 
         if self.__last_failed:
             self.__last_failed = False

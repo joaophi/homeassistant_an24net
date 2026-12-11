@@ -9,14 +9,13 @@ from homeassistant.components.alarm_control_panel.const import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PIN
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .config_flow import CONF_REQUIRE_CODE
 from .const import DOMAIN
 from .coordinator import AMTCoordinator
-from .protocol import OpenZoneError, WrongPasswordError
+from .entity import AMTEntity, translate_errors
 
 PARALLEL_UPDATES = 0
 
@@ -30,16 +29,13 @@ async def async_setup_entry(
     async_add_entities([AMTAlarm(config_entry.runtime_data, config_entry)])
 
 
-class AMTAlarm(CoordinatorEntity[AMTCoordinator], AlarmControlPanelEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class AMTAlarm(AMTEntity, AlarmControlPanelEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     def __init__(
         self, coordinator: AMTCoordinator, config_entry: ConfigEntry[AMTCoordinator]
     ) -> None:
-        super().__init__(coordinator)
+        super().__init__(coordinator, key=None)
         self._config_entry = config_entry
-        self._attr_unique_id = coordinator.mac
-        self._attr_has_entity_name = True
         self._attr_name = None
-        self._attr_device_info = coordinator.device_info
         self._apply_state()
 
     def _apply_state(self) -> None:
@@ -72,56 +68,28 @@ class AMTAlarm(CoordinatorEntity[AMTCoordinator], AlarmControlPanelEntity):  # p
             return code
         if not self._config_entry.options.get(CONF_REQUIRE_CODE, True):
             return self._config_entry.data[CONF_PIN]
-        raise ValueError("Code is required")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="code_required"
+        )
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
-        try:
+        with translate_errors():
             await self.coordinator.client.disarm(self._resolve_code(code))
-        except WrongPasswordError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="wrong_password",
-            )
         await self.coordinator.async_request_refresh()
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
-        try:
+        with translate_errors():
             await self.coordinator.client.arm(self._resolve_code(code))
-        except WrongPasswordError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="wrong_password",
-            )
-        except OpenZoneError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="open_zone",
-            )
         await self.coordinator.async_request_refresh()
 
     async def async_alarm_arm_home(self, code: str | None = None) -> None:
-        try:
+        with translate_errors():
             await self.coordinator.client.arm(self._resolve_code(code), stay=True)
-        except WrongPasswordError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="wrong_password",
-            )
-        except OpenZoneError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="open_zone",
-            )
         await self.coordinator.async_request_refresh()
 
     async def async_alarm_trigger(self, code: str | None = None) -> None:
-        try:
+        with translate_errors():
             await self.coordinator.client.panic(self._resolve_code(code))
-        except WrongPasswordError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="wrong_password",
-            )
         await self.coordinator.async_request_refresh()
 
     @callback

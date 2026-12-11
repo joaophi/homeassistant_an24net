@@ -17,11 +17,20 @@
                     "mac": "MAC",
                     "pin": "PIN code",
                     "port": "Port"
+                },
+                "data_description": {
+                    "host": "Intelbras cloud server (amt.intelbras.com.br), or the hostname or IP of your local proxy.",
+                    "mac": "MAC address of the alarm panel.",
+                    "pin": "PIN code used to arm and disarm the panel.",
+                    "port": "TCP port of the server above (9009 for both the cloud and the proxy)."
                 }
             },
             "options": {
                 "data": {
                     "require_code": "Require PIN code"
+                },
+                "data_description": {
+                    "require_code": "Ask for the PIN in Home Assistant to arm, disarm or trigger. When off, the stored PIN is used."
                 }
             },
             "reconfigure": {
@@ -30,6 +39,12 @@
                     "pin": "PIN code",
                     "port": "Port",
                     "require_code": "Require PIN code"
+                },
+                "data_description": {
+                    "host": "Intelbras cloud server (amt.intelbras.com.br), or the hostname or IP of your local proxy.",
+                    "pin": "PIN code used to arm and disarm the panel.",
+                    "port": "TCP port of the server above (9009 for both the cloud and the proxy).",
+                    "require_code": "Ask for the PIN in Home Assistant to arm, disarm or trigger. When off, the stored PIN is used."
                 }
             },
             "reauth_confirm": {
@@ -37,6 +52,9 @@
                 "description": "The alarm panel {name} rejected the stored PIN. Enter the current PIN.",
                 "data": {
                     "pin": "PIN code"
+                },
+                "data_description": {
+                    "pin": "PIN code used to arm and disarm the panel."
                 }
             }
         }
@@ -46,6 +64,9 @@
             "init": {
                 "data": {
                     "require_code": "Require PIN code"
+                },
+                "data_description": {
+                    "require_code": "Ask for the PIN in Home Assistant to arm, disarm or trigger. When off, the stored PIN is used."
                 }
             }
         }
@@ -114,6 +135,15 @@
         },
         "not_proxied": {
             "message": "Not connected through proxy"
+        },
+        "code_required": {
+            "message": "A PIN code is required"
+        },
+        "communication_error": {
+            "message": "Error communicating with the alarm panel: {error}"
+        },
+        "update_failed": {
+            "message": "Error updating data from the alarm panel: {error}"
         }
     }
 }

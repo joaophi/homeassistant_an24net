@@ -6,9 +6,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import AMTCoordinator
+from .entity import AMTEntity
 
 PARALLEL_UPDATES = 0
 
@@ -37,6 +37,8 @@ async def async_setup_entry(
             if zone["enabled"]
         }
         new_devices = current_devices - enabled_zones
+        # Forget disabled zones, so their entities come back if re-enabled
+        enabled_zones.intersection_update(current_devices)
         enabled_zones.update(new_devices)
         for i in new_devices:
             async_add_entities(
@@ -50,14 +52,11 @@ async def async_setup_entry(
     )
 
 
-class AMTEnergySensor(CoordinatorEntity[AMTCoordinator], BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class AMTEnergySensor(AMTEntity, BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     def __init__(self, coordinator: AMTCoordinator) -> None:
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.mac}_energy"
-        self._attr_device_info = coordinator.device_info
+        super().__init__(coordinator, key="energy")
         self._attr_device_class = BinarySensorDeviceClass.PLUG
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_has_entity_name = True
         self._attr_translation_key = "energy"
         self._attr_is_on = not coordinator.data["status"]["no_energy"]
 
@@ -68,7 +67,7 @@ class AMTEnergySensor(CoordinatorEntity[AMTCoordinator], BinarySensorEntity):  #
         self.async_write_ha_state()
 
 
-class AMTSensor(CoordinatorEntity[AMTCoordinator], BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class AMTSensor(AMTEntity, BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     def __init__(
         self,
         coordinator: AMTCoordinator,
@@ -77,12 +76,9 @@ class AMTSensor(CoordinatorEntity[AMTCoordinator], BinarySensorEntity):  # pyrig
         device_class: BinarySensorDeviceClass | None,
         category: EntityCategory | None,
     ) -> None:
-        super().__init__(coordinator, context=index)
+        super().__init__(coordinator, key=property, zone=index)
         self._index = index
         self._property = property
-        self._attr_unique_id = f"{coordinator.mac}_zone_{index + 1:02}_{property}"
-        self._attr_device_info = coordinator.zone_device_info(index)
-        self._attr_has_entity_name = True
         if property != "open":
             self._attr_translation_key = property
         else:

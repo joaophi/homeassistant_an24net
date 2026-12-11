@@ -1,0 +1,32 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "stay": {
+        "default": "mdi:home-outline",
+        "state": {
+          "on": "mdi:home-account"
+        }
+      }
+    },
+    "switch": {
+      "pgm": {
+        "default": "mdi:electric-switch",
+        "state": {
+          "on": "mdi:electric-switch-closed"
+        }
+      },
+      "annulled": {
+        "default": "mdi:shield-check-outline",
+        "state": {
+          "on": "mdi:shield-off-outline"
+        }
+      },
+      "disable_upstream": {
+        "default": "mdi:cloud-upload-outline",
+        "state": {
+          "on": "mdi:cloud-off-outline"
+        }
+      }
+    }
+  }
+}
