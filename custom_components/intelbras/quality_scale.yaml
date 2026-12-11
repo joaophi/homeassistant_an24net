@@ -9,7 +9,7 @@ rules:
   brands: done
   common-modules: done
   config-flow: done
-  config-flow-test-coverage: todo
+  config-flow-test-coverage: done
   dependency-transparency:
     status: exempt
     comment: >-
@@ -47,7 +47,9 @@ rules:
   log-when-unavailable: done
   parallel-updates: done
   reauthentication-flow: done
-  test-coverage: todo
+  test-coverage:
+    status: done
+    comment: CI fails under 95%, protocol.py and isec.py included.
 
   # Gold
   devices: done

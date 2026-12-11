@@ -8,6 +8,8 @@ dependencies = []
 dev = [
     "homeassistant>=2026.12",
     "pyright>=1.1.414",
+    "pytest-cov>=7.1.0",
+    "pytest-homeassistant==2026.12.2",
     "ruff==0.17.7",
     "ty>=1.4.0",
 ]
@@ -19,3 +21,21 @@ typeCheckingMode = "strict"
 [tool.ty.rules]
 # Every rule as an error, including those off or warn-only by default
 all = "error"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]
+# Deprecations inside HA's own dependencies, not ours
+filterwarnings = [
+    "ignore:Inheritance class HomeAssistantApplication:DeprecationWarning",
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:backoff",
+    "ignore::aiohttp.web.NotAppKeyWarning",
+]
+
+[tool.coverage.run]
+source = ["custom_components/intelbras"]
+branch = true

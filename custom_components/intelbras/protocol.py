@@ -27,6 +27,8 @@ PROXY_COMMAND = 0xF2
 
 # Seconds without any data from the panel before the connection is dropped
 READ_IDLE_TIMEOUT = 30
+# Seconds to wait before reconnecting after the connection fails or drops
+RECONNECT_DELAY = 5
 
 # Proxy subcommands
 PROXY_UPSTREAM_PUSH = 0x01
@@ -728,9 +730,10 @@ class ClientAMT:
             except Exception as ex:
                 # Any failure: fail pending requests, then reconnect below
                 _LOGGER.debug(
-                    "Connection to %s:%s lost, reconnecting in 5 s",
+                    "Connection to %s:%s lost, reconnecting in %s s",
                     self.host,
                     self.port,
+                    RECONNECT_DELAY,
                     exc_info=True,
                 )
                 while not self._send.empty():
@@ -742,7 +745,7 @@ class ClientAMT:
                     writer.close()
                     with contextlib.suppress(Exception):
                         await writer.wait_closed()
-            await asyncio.sleep(5)
+            await asyncio.sleep(RECONNECT_DELAY)
 
     async def _request(self, command: int, data: bytes = b"") -> bytes:
         async with self._request_lock:

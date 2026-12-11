@@ -16,10 +16,15 @@ Home Assistant custom integration for **Intelbras AN-24 Net** alarm systems. Com
 ```bash
 uv sync                                    # Install dependencies
 uv run pyright custom_components/intelbras  # Type check (strict mode)
-uv run ruff check custom_components/intelbras  # Lint
+uv run ty check custom_components/intelbras # Type check (every rule as an error)
+uv run ruff check custom_components/intelbras tests  # Lint
+uv run pytest --cov --cov-report=term-missing       # Tests (CI fails under 95%)
 ```
 
-No test suite exists.
+Tests use `pytest-homeassistant`, HA's official test package: pin it to the
+same version as `homeassistant` and upgrade both together. `tests/conftest.py`
+replaces the panel with `FakeClient`; `tests/test_client.py` runs the real
+`ClientAMT` against a fake panel server on 127.0.0.1.
 
 ## Architecture
 
