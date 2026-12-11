@@ -53,7 +53,7 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
         hass: HomeAssistant,
         client: ClientAMT,
     ) -> None:
-        super().__init__(
+        super().__init__(  # pyright: ignore[reportUnknownMemberType]
             hass,
             _LOGGER,
             name="Alarme AMT",
@@ -147,13 +147,11 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
 
     def zone_device_info(self, index: int) -> DeviceInfo:
         """Device info for a zone (0-based index), linked to the panel."""
-        device_info = DeviceInfo(
+        return DeviceInfo(
             identifiers={(DOMAIN, f"{self.mac}_zone_{index + 1:02}")},
             name=self.data["messages"]["zones"][index] or f"Zone {index + 1:02}",
+            via_device_id=self.hub_device_id,
         )
-        if self.hub_device_id is not None:
-            device_info["via_device_id"] = self.hub_device_id
-        return device_info
 
     def zone_enabled(self, index: int) -> bool:
         """Whether a zone (0-based index) is enabled on the panel."""

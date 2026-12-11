@@ -35,8 +35,9 @@ async def async_setup_entry(
     await coordinator.async_config_entry_first_refresh()
 
     # Register the panel up front so zone devices can link to it by device id.
-    hub = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **coordinator.device_info
+    # pyright can't type HA's PEP 661 `Undefined` sentinel yet (HA 2026.12+).
+    hub = dr.async_get(hass).async_get_or_create_from_info(  # pyright: ignore[reportUnknownMemberType]
+        config_entry_id=entry.entry_id, device_info=coordinator.device_info
     )
     coordinator.hub_device_id = hub.id
 

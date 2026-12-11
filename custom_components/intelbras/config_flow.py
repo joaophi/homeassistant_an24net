@@ -7,7 +7,7 @@ import contextlib
 import logging
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -26,22 +26,22 @@ _LOGGER = logging.getLogger(__name__)
 
 CONF_REQUIRE_CODE = "require_code"
 
-STEP_USER_DATA_SCHEMA = vol.Schema(
+STEP_USER_DATA_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_HOST, default="amt.intelbras.com.br"): str,
-        vol.Required(CONF_PORT, default=9009): int,
-        vol.Required(CONF_MAC): str,
-        vol.Required(CONF_PIN): str,
+        probatio.Required(CONF_HOST, default="amt.intelbras.com.br"): str,
+        probatio.Required(CONF_PORT, default=9009): int,
+        probatio.Required(CONF_MAC): str,
+        probatio.Required(CONF_PIN): str,
     }
 )
 
 
-STEP_RECONFIGURE_DATA_SCHEMA = vol.Schema(
+STEP_RECONFIGURE_DATA_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_HOST): str,
-        vol.Required(CONF_PORT): int,
-        vol.Required(CONF_PIN): str,
-        vol.Required(CONF_REQUIRE_CODE): bool,
+        probatio.Required(CONF_HOST): str,
+        probatio.Required(CONF_PORT): int,
+        probatio.Required(CONF_PIN): str,
+        probatio.Required(CONF_REQUIRE_CODE): bool,
     }
 )
 
@@ -114,9 +114,9 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="options",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(CONF_REQUIRE_CODE, default=True): bool,
+                    probatio.Required(CONF_REQUIRE_CODE, default=True): bool,
                 }
             ),
         )
@@ -138,7 +138,7 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = error
             else:
                 options = {CONF_REQUIRE_CODE: user_input.pop(CONF_REQUIRE_CODE)}
-                return self.async_update_reload_and_abort(
+                return self.async_update_reload_and_abort(  # pyright: ignore[reportUnknownMemberType]
                     entry,
                     data={**entry.data, **user_input},
                     options=options,
@@ -171,9 +171,9 @@ class AN24NetOptionsFlow(OptionsFlowWithReload):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         CONF_REQUIRE_CODE,
                         default=self.config_entry.options.get(CONF_REQUIRE_CODE, True),
                     ): bool,

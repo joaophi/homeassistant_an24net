@@ -1,3 +1,4 @@
 {
-    "name": "Alarme Intelbras"
+    "name": "Alarme Intelbras",
+    "homeassistant": "2026.12.0"
 }
