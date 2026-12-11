@@ -21,7 +21,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
 
 from .const import DOMAIN
-from .protocol import SYNC_NAME, ClientAMT, WrongPasswordError
+from .protocol import CONNECTION_ERRORS, SYNC_NAME, ClientAMT, WrongPasswordError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,8 +72,11 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
             return (names[0] if names else "Intelbras"), None
         except WrongPasswordError:
             return "", "invalid_auth"
-        except Exception:
+        except CONNECTION_ERRORS:
             return "", "cannot_connect"
+        except Exception:
+            _LOGGER.exception("Unexpected error testing the connection")
+            return "", "unknown"
         finally:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

@@ -1,10 +1,16 @@
+# Shared with the proxy, which runs Python 3.13: keep annotations lazy
+from __future__ import annotations
+
 import asyncio
 import contextlib
+import logging
 from collections.abc import Callable
 from enum import Enum
 from typing import TypedDict
 
 from .isec import isec_to_str
+
+_LOGGER = logging.getLogger(__name__)
 
 START_COMMAND = 0x94
 MAC_COMMAND = 0xC4
@@ -114,7 +120,7 @@ def _sync_type_name(t: int) -> str:
     }.get(t, f"0x{t:02x}")
 
 
-def status_to_str(s: "Status") -> str:
+def status_to_str(s: Status) -> str:
     parts: list[str] = []
     if s["sirenTriggered"]:
         parts.append("triggered")
@@ -204,11 +210,9 @@ def my_home_to_str(data: bytes) -> str:
         else:
             cmd_str = f"0x{command:02x}" + (f": {data.hex(':')}" if data else "")
         return cmd_str
-    try:
+    with contextlib.suppress(Exception):
         type, messages = parse_sync(data)
         return f"SYNC = {_sync_type_name(type)}, MESSAGES = {messages}"
-    except Exception:
-        pass
 
     if len(data) > 6 and data[1] == MyHomeCommands.MESSAGES.code:
         if data[6] == SYNC_EMPTY:
@@ -219,17 +223,15 @@ def my_home_to_str(data: bytes) -> str:
             n = len(data[8:]) // 15
             return f"MESSAGES: {n} events"
 
-    try:
+    with contextlib.suppress(Exception):
         return f"STATUS: {status_to_str(parse_status(data))}"
-    except Exception:
-        pass
 
     return data.hex(":")
 
 
 def push_event_to_str(data: bytes) -> str:
     """Decode PUSH payload to human-readable string."""
-    try:
+    with contextlib.suppress(Exception):
         event = parse_push_event(data)
         event_name = CID_EVENT_TYPES.get(
             (event["qualifier"], event["code"]),
@@ -240,8 +242,7 @@ def push_event_to_str(data: bytes) -> str:
             parts.append(f"zone={event['zone']}")
         parts.append(event["timestamp"])
         return " ".join(parts)
-    except Exception:
-        return data.hex(":")
+    return data.hex(":")
 
 
 def frame_hex(command: int, data: bytes) -> str:
@@ -586,7 +587,23 @@ def checksum(data: bytes) -> int:
     return result ^ 0xFF
 
 
-class ChecksumError(Exception):
+class AMTError(Exception):
+    """Base class for errors from the panel or the connection to it."""
+
+
+class PanelNotConnectedError(AMTError):
+    """The server has no connection from the panel."""
+
+
+class PanelBusyError(AMTError):
+    """Another client is already connected to the panel."""
+
+
+class ConnectionFailedError(AMTError):
+    """The server refused the connection for another reason."""
+
+
+class ChecksumError(AMTError):
     def __init__(self, data: bytes, expected: int) -> None:
         self.data = data
         self.checksum = expected
@@ -629,10 +646,14 @@ async def send_command(
     await writer.drain()
 
 
-class OpenZoneError(Exception): ...
+class OpenZoneError(AMTError): ...
 
 
-class WrongPasswordError(Exception): ...
+class WrongPasswordError(AMTError): ...
+
+
+# What a lost or failed connection to the panel can raise
+CONNECTION_ERRORS = (AMTError, OSError, TimeoutError, EOFError)
 
 
 class ClientAMT:
@@ -692,11 +713,11 @@ class ClientAMT:
 
                     [result] = await reader.readexactly(1)
                     if result in (CONN_NOT_FOUND, 0xFD):
-                        raise Exception("Central não conectada")
+                        raise PanelNotConnectedError("Central não conectada")
                     if result == CONN_BUSY:
-                        raise Exception("Outro dispositivo conectado")
+                        raise PanelBusyError("Outro dispositivo conectado")
                     if result != CONN_SUCCESS:
-                        raise Exception("Erro")
+                        raise ConnectionFailedError("Erro")
 
                     [flags] = await reader.readexactly(1)
                     self.is_proxy = flags == CONN_PROXY
@@ -705,6 +726,13 @@ class ClientAMT:
                     tg.create_task(read(reader))
                     tg.create_task(write(writer))
             except Exception as ex:
+                # Any failure: fail pending requests, then reconnect below
+                _LOGGER.debug(
+                    "Connection to %s:%s lost, reconnecting in 5 s",
+                    self.host,
+                    self.port,
+                    exc_info=True,
+                )
                 while not self._send.empty():
                     _, _, future = self._send.get_nowait()
                     if not future.done():

@@ -83,7 +83,9 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
             if self.rf_failure_zones != rf_before:
                 self.async_update_listeners()
         except Exception:
-            _LOGGER.warning("Failed to parse push event: %s", data.hex(":"))
+            _LOGGER.warning(
+                "Failed to parse push event: %s", data.hex(":"), exc_info=True
+            )
 
     @callback
     def _apply_push_to_status(self, event: EventRecord) -> None:
@@ -286,8 +288,8 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
                 "zones": zones,
             }
             self.__messages_last_sync = monotonic()
-        except Exception:
-            _LOGGER.warning("Failed to fetch device names, using defaults")
+        except Exception as ex:  # noqa: BLE001 - best effort, defaults are fine
+            _LOGGER.warning("Failed to fetch device names, using defaults: %r", ex)
 
     async def _sync_events(self, status: Status | None = None) -> None:
         """Fetch event log and scan for unresolved issues."""
@@ -299,8 +301,8 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
                 i + 1 for i, z in enumerate(status["zones"]) if z["enabled"]
             }
             self._scan_unresolved_issues(enabled_zones)
-        except Exception:
-            _LOGGER.warning("Failed to fetch event log")
+        except Exception as ex:  # noqa: BLE001 - best effort, retried on reconnect
+            _LOGGER.warning("Failed to fetch event log: %r", ex)
 
     async def _async_setup(self) -> None:
         await self._sync_messages()

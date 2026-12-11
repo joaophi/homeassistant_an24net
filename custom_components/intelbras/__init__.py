@@ -8,7 +8,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN
-
 from .coordinator import AMTCoordinator
 from .protocol import ClientAMT
 

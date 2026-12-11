@@ -1,3 +1,5 @@
+from typing import Literal
+
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
@@ -12,7 +14,12 @@ from .entity import AMTEntity
 
 PARALLEL_UPDATES = 0
 
-ZONE_PROPS: list[tuple[str, BinarySensorDeviceClass | None, EntityCategory | None]] = [
+# ZoneStatus keys exposed as binary sensors
+type ZoneProperty = Literal["open", "violated", "stay", "low_battery"]
+
+ZONE_PROPS: list[
+    tuple[ZoneProperty, BinarySensorDeviceClass | None, EntityCategory | None]
+] = [
     ("open", BinarySensorDeviceClass.OPENING, None),
     ("violated", BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC),
     ("stay", None, EntityCategory.DIAGNOSTIC),
@@ -72,7 +79,7 @@ class AMTSensor(AMTEntity, BinarySensorEntity):  # pyright: ignore[reportIncompa
         self,
         coordinator: AMTCoordinator,
         index: int,
-        property: str,
+        property: ZoneProperty,
         device_class: BinarySensorDeviceClass | None,
         category: EntityCategory | None,
     ) -> None:

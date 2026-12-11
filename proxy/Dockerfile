@@ -18,9 +18,10 @@ COPY proxy/pyproject.toml proxy/uv.lock /app/
 COPY custom_components/intelbras/protocol.py /app/src/an24net/protocol.py
 COPY custom_components/intelbras/isec.py /app/src/an24net/isec.py
 
-# Sync the project
+# Sync the project. Always rebuild it: uv's cache only notices pyproject.toml
+# changes, so it would keep shipping an old protocol.py from the cache mount.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --no-dev --frozen --no-editable
+    uv sync --no-dev --frozen --no-editable --reinstall-package an24net-proxy
 
 FROM python:3.13-alpine
 

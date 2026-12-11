@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import probatio
@@ -14,7 +15,9 @@ from homeassistant.helpers import issue_registry as ir
 from .config_flow import CONF_REQUIRE_CODE
 from .const import DOMAIN
 from .coordinator import AMTCoordinator
-from .protocol import WrongPasswordError
+from .protocol import CONNECTION_ERRORS, WrongPasswordError
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class BurglaryRepairFlow(RepairsFlow):
@@ -40,7 +43,8 @@ class BurglaryRepairFlow(RepairsFlow):
                 await self._coordinator.client.disarm(self._config_entry.data[CONF_PIN])
                 return self.async_create_entry(data={})
             except Exception:
-                pass
+                # Fall back to asking for the PIN
+                _LOGGER.debug("Disarm with the stored PIN failed", exc_info=True)
 
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -49,8 +53,11 @@ class BurglaryRepairFlow(RepairsFlow):
                 return self.async_create_entry(data={})
             except WrongPasswordError:
                 errors["base"] = "invalid_auth"
-            except Exception:
+            except CONNECTION_ERRORS:
                 errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Unexpected error disarming the alarm")
+                errors["base"] = "unknown"
 
         return self.async_show_form(
             step_id="init",

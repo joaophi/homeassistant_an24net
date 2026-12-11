@@ -121,6 +121,11 @@
                             "pin": "PIN code"
                         }
                     }
+                },
+                "error": {
+                    "invalid_auth": "Invalid authentication",
+                    "cannot_connect": "Failed to connect",
+                    "unknown": "Unexpected error"
                 }
             }
         }

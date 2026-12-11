@@ -34,3 +34,12 @@ jobs:
       - run: uv run ruff check custom_components/intelbras
       - run: uv run ruff format --check custom_components/intelbras
       - run: uv run pyright custom_components/intelbras
+      - run: uv run ty check custom_components/intelbras
+
+  proxy:
+    # The proxy shares protocol.py and isec.py but runs Python 3.13
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t an24net-proxy -f proxy/Dockerfile .
+      - run: docker run --rm --entrypoint .venv/bin/python an24net-proxy -c "import an24net.main"
