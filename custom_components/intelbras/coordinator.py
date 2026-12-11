@@ -6,7 +6,7 @@ import logging
 from datetime import timedelta
 from itertools import batched
 from time import monotonic
-from typing import TypedDict
+from typing import TypedDict, override
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -304,10 +304,12 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
         except Exception as ex:  # noqa: BLE001 - best effort, retried on reconnect
             _LOGGER.warning("Failed to fetch event log: %r", ex)
 
+    @override
     async def _async_setup(self) -> None:
         await self._sync_messages()
         await self._sync_events()
 
+    @override
     async def _async_update_data(self) -> Data:
         try:
             data = await self.client.status()

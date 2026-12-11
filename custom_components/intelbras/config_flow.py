@@ -6,7 +6,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, override
 
 import probatio
 from homeassistant.config_entries import (
@@ -57,6 +57,7 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
+    @override
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Get the options flow handler."""
         return AN24NetOptionsFlow()
@@ -82,6 +83,7 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
             with contextlib.suppress(asyncio.CancelledError):
                 await task
 
+    @override
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -94,7 +96,7 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
                 user_input[CONF_MAC],
                 user_input[CONF_PIN],
             )
-            if error:
+            if error is not None:
                 errors["base"] = error
             else:
                 user_input[CONF_MAC] = format_mac(user_input[CONF_MAC])
@@ -141,7 +143,7 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
                 entry.data[CONF_MAC],
                 user_input[CONF_PIN],
             )
-            if error:
+            if error is not None:
                 errors["base"] = error
             else:
                 options = {CONF_REQUIRE_CODE: user_input.pop(CONF_REQUIRE_CODE)}
@@ -184,7 +186,7 @@ class AN24NetConfigFlow(ConfigFlow, domain=DOMAIN):
                 entry.data[CONF_MAC],
                 user_input[CONF_PIN],
             )
-            if error:
+            if error is not None:
                 errors["base"] = error
             else:
                 return self.async_update_reload_and_abort(  # pyright: ignore[reportUnknownMemberType]

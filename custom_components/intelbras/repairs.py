@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 import probatio
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
@@ -74,7 +74,7 @@ async def async_create_fix_flow(
 ) -> RepairsFlow:
     """Create a fix flow for a repair issue."""
     entries = hass.config_entries.async_entries(DOMAIN)
-    entry: ConfigEntry[AMTCoordinator] = entries[0]
+    entry = cast("ConfigEntry[AMTCoordinator]", entries[0])
     # Custom fix flows don't get the issue's placeholders (the zone name) for free
     issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
     placeholders = dict(issue.translation_placeholders or {}) if issue else {}

@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, override
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -68,6 +68,7 @@ class AMTEnergySensor(AMTEntity, BinarySensorEntity):  # pyright: ignore[reportI
         self._attr_is_on = not coordinator.data["status"]["no_energy"]
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
         self._attr_is_on = not self.coordinator.data["status"]["no_energy"]
@@ -95,11 +96,13 @@ class AMTSensor(AMTEntity, BinarySensorEntity):  # pyright: ignore[reportIncompa
         self._attr_is_on = coordinator.data["status"]["zones"][index][property]
 
     @property
+    @override
     def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
         """Return if the zone is enabled and reporting over RF."""
         return super().available and self.coordinator.zone_available(self._index)
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
         state = self.coordinator.data["status"]["zones"][self._index]

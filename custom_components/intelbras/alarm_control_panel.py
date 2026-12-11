@@ -1,3 +1,5 @@
+from typing import override
+
 from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntity,
 )
@@ -64,35 +66,40 @@ class AMTAlarm(AMTEntity, AlarmControlPanelEntity):  # pyright: ignore[reportInc
 
     def _resolve_code(self, code: str | None) -> str:
         """Resolve the PIN code, falling back to stored PIN if not required."""
-        if code:
+        if code is not None and code != "":
             return code
         if not self._config_entry.options.get(CONF_REQUIRE_CODE, True):
-            return self._config_entry.data[CONF_PIN]
+            return str(self._config_entry.data[CONF_PIN])
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="code_required"
         )
 
+    @override
     async def async_alarm_disarm(self, code: str | None = None) -> None:
         with translate_errors():
             await self.coordinator.client.disarm(self._resolve_code(code))
         await self.coordinator.async_request_refresh()
 
+    @override
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         with translate_errors():
             await self.coordinator.client.arm(self._resolve_code(code))
         await self.coordinator.async_request_refresh()
 
+    @override
     async def async_alarm_arm_home(self, code: str | None = None) -> None:
         with translate_errors():
             await self.coordinator.client.arm(self._resolve_code(code), stay=True)
         await self.coordinator.async_request_refresh()
 
+    @override
     async def async_alarm_trigger(self, code: str | None = None) -> None:
         with translate_errors():
             await self.coordinator.client.panic(self._resolve_code(code))
         await self.coordinator.async_request_refresh()
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
         self._apply_state()

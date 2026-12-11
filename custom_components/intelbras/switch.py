@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
@@ -54,6 +54,7 @@ class AMTPGMSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncompatib
 
         self._attr_is_on = coordinator.data["status"]["pgm"]
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the entity on."""
         with translate_errors():
@@ -61,6 +62,7 @@ class AMTPGMSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncompatib
         self._attr_is_on = True
         self.async_write_ha_state()
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the entity off."""
         with translate_errors():
@@ -69,6 +71,7 @@ class AMTPGMSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncompatib
         self.async_write_ha_state()
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
         self._attr_is_on = self.coordinator.data["status"]["pgm"]
@@ -85,6 +88,7 @@ class AMTAnnulledSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncom
         self._attr_is_on = coordinator.data["status"]["zones"][index]["annulled"]
 
     @property
+    @override
     def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
         """Return if the zone is enabled.
 
@@ -93,6 +97,7 @@ class AMTAnnulledSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncom
         """
         return super().available and self.coordinator.zone_enabled(self._index)
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the entity on."""
         annuled = [
@@ -106,6 +111,7 @@ class AMTAnnulledSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncom
         self._attr_is_on = True
         self.async_write_ha_state()
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the entity off."""
         annuled = [
@@ -121,11 +127,18 @@ class AMTAnnulledSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncom
         self.async_write_ha_state()
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
         state = self.coordinator.data["status"]["zones"][self._index]
         self._attr_is_on = state["annulled"]
         self.async_write_ha_state()
+
+
+def _upstream_disabled(coordinator: AMTCoordinator) -> bool | None:
+    """Whether upstream push is off; None (unknown) when not through the proxy."""
+    upstream_push = coordinator.data["status"]["upstream_push"]
+    return None if upstream_push is None else not upstream_push
 
 
 class AMTDisableUpstreamSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -135,7 +148,7 @@ class AMTDisableUpstreamSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[repo
         super().__init__(coordinator, key="disable_upstream")
         self._attr_translation_key = "disable_upstream"
         self._attr_entity_category = EntityCategory.CONFIG
-        self._attr_is_on = not coordinator.data["status"]["upstream_push"]
+        self._attr_is_on = _upstream_disabled(coordinator)
 
     def _check_proxy(self) -> None:
         if not self.coordinator.client.is_proxy:
@@ -144,6 +157,7 @@ class AMTDisableUpstreamSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[repo
                 translation_key="not_proxied",
             )
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Disable upstream push forwarding."""
         self._check_proxy()
@@ -152,6 +166,7 @@ class AMTDisableUpstreamSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[repo
         self._attr_is_on = True
         self.async_write_ha_state()
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Enable upstream push forwarding."""
         self._check_proxy()
@@ -161,7 +176,8 @@ class AMTDisableUpstreamSwitch(AMTEntity, SwitchEntity):  # pyright: ignore[repo
         self.async_write_ha_state()
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        self._attr_is_on = not self.coordinator.data["status"]["upstream_push"]
+        self._attr_is_on = _upstream_disabled(self.coordinator)
         self.async_write_ha_state()

@@ -15,3 +15,7 @@ dev = [
 [tool.pyright]
 include = ["custom_components/intelbras"]
 typeCheckingMode = "strict"
+
+[tool.ty.rules]
+# Every rule as an error, including those off or warn-only by default
+all = "error"
