@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from custom_components.intelbras import protocol as p
@@ -304,3 +306,28 @@ def isec_frame(cmd: int, payload: bytes, header: bytes = b"\x00\x00\x00\xf1") ->
 )
 def test_isec_to_str(data: bytes, text: str) -> None:
     assert isec_to_str(data) == text
+
+
+async def read_frame(frame: bytes) -> tuple[int, bytes]:
+    reader = asyncio.StreamReader()
+    reader.feed_data(frame)
+    return await p.read_command(reader)
+
+
+async def test_read_command_checksums() -> None:
+    status = p.create_command(p.MY_HOME, status_bytes())
+    assert await read_frame(status) == (p.MY_HOME, status_bytes())
+    with pytest.raises(p.ChecksumError):
+        await read_frame(status[:-1] + bytes([status[-1] ^ 0xFF]))
+
+    # MESSAGES replies: length one byte short, last byte where the checksum goes
+    reply = sync_reply(p.SYNC_NAME, []) + b"ANM"
+    frame = bytes([len(reply), p.MY_HOME, *reply[:-1], reply[-1]])
+    assert await read_frame(frame) == (p.MY_HOME, reply)
+
+
+def test_root_error() -> None:
+    error = OSError("reset")
+    assert p._root_error(ExceptionGroup("tg", [ExceptionGroup("tg", [error])])) is error
+    two = ExceptionGroup("tg", [error, TimeoutError()])
+    assert p._root_error(two) is two

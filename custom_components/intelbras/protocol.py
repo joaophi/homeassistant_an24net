@@ -6,7 +6,7 @@ import contextlib
 import logging
 from collections.abc import Callable
 from enum import Enum
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from .isec import isec_to_str
 
@@ -623,7 +623,12 @@ async def read_command(reader: asyncio.StreamReader) -> tuple[int, bytes]:
     data = await reader.readexactly(length)
     [checksum_] = await reader.readexactly(1)
     if checksum_ != checksum(bytes([length, *data])):
-        if data[0] == MY_HOME and data[1] == SYNC_COMMAND:
+        # The panel's MESSAGES replies (payload 00:f1:...) carry a length one
+        # byte short, so the last data byte arrives where the checksum goes.
+        # Keep those; any other reply with a bad checksum is corrupt.
+        if data[0] == MY_HOME and data[1:3] == bytes(
+            [SYNC_COMMAND, MyHomeCommands.MESSAGES.code]
+        ):
             return data[0], bytes([*data[1:], checksum_])
         raise ChecksumError(bytes([length, *data]), checksum_)
 
@@ -654,6 +659,20 @@ class OpenZoneError(AMTError): ...
 class WrongPasswordError(AMTError): ...
 
 
+class ConnectionLostError(AMTError):
+    """The connection dropped before the panel answered."""
+
+
+def _root_error(ex: Exception) -> Exception:
+    """Unwrap a TaskGroup's one-error group to the error that ended it."""
+    if not isinstance(ex, ExceptionGroup):
+        return ex
+    group = cast("ExceptionGroup[Exception]", ex)
+    if len(group.exceptions) != 1:
+        return group
+    return _root_error(group.exceptions[0])
+
+
 # What a lost or failed connection to the panel can raise
 CONNECTION_ERRORS = (AMTError, OSError, TimeoutError, EOFError)
 
@@ -665,7 +684,9 @@ class ClientAMT:
         self.mac = bytes.fromhex(mac.replace(":", ""))
         self.pin = pin
         self._send = asyncio.Queue[tuple[int, bytes, asyncio.Future[None]]]()
-        self._receive: list[asyncio.Queue[tuple[int, bytes]]] = []
+        # One queue per request waiting for a reply; gets the error instead
+        # when the connection drops
+        self._receive: list[asyncio.Queue[tuple[int, bytes] | AMTError]] = []
         self._request_lock = asyncio.Lock()
         self.is_proxy = False
         # Called when PUSH_COMMAND (0xB4) is received from the panel.
@@ -729,6 +750,7 @@ class ClientAMT:
                     tg.create_task(write(writer))
             except Exception as ex:
                 # Any failure: fail pending requests, then reconnect below
+                ex = _root_error(ex)
                 _LOGGER.debug(
                     "Connection to %s:%s lost, reconnecting in %s s",
                     self.host,
@@ -740,6 +762,11 @@ class ClientAMT:
                     _, _, future = self._send.get_nowait()
                     if not future.done():
                         future.set_exception(ex)
+                # Requests already sent will never get their reply
+                for queue in self._receive:
+                    if queue.full():
+                        queue.get_nowait()
+                    queue.put_nowait(ConnectionLostError(f"Connection lost: {ex!r}"))
             finally:
                 if writer is not None:
                     writer.close()
@@ -749,7 +776,7 @@ class ClientAMT:
 
     async def _request(self, command: int, data: bytes = b"") -> bytes:
         async with self._request_lock:
-            queue = asyncio.Queue[tuple[int, bytes]](maxsize=16)
+            queue = asyncio.Queue[tuple[int, bytes] | AMTError](maxsize=16)
             self._receive.append(queue)
             try:
                 future = asyncio.Future[None]()
@@ -763,7 +790,10 @@ class ClientAMT:
                 async with asyncio.timeout(10):
                     await future
                     while True:
-                        _command, _data = await queue.get()
+                        item = await queue.get()
+                        if isinstance(item, AMTError):
+                            raise item
+                        _command, _data = item
                         if _command == command:
                             return _data
             finally:

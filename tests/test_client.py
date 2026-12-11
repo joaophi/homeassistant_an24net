@@ -261,3 +261,37 @@ async def test_idle_connection_is_dropped(
         # The current read started with the old timeout: reconnect once first
         panel.writer.close()  # type: ignore[union-attr]
         await wait_for(lambda: panel.connections >= 3)
+
+
+async def test_corrupt_status_is_rejected(
+    panel: FakePanel, client: p.ClientAMT
+) -> None:
+    """A STATUS reply with a bad checksum is not mistaken for a MESSAGES reply.
+
+    With zones 1-8 closed it starts with 0x00, like a MESSAGES reply does.
+    """
+    await wait_for(panel.connected.is_set)
+    panel.silent = True
+    task = asyncio.create_task(client.status())
+    await wait_for(lambda: bool(panel.requests))
+    frame = bytearray(p.create_command(p.MY_HOME, status_bytes()))
+    assert frame[2] == 0x00
+    frame[-1] ^= 0xFF
+    panel.send(bytes(frame))
+    async with asyncio.timeout(1):
+        with pytest.raises(p.ConnectionLostError):
+            await task
+
+
+async def test_request_fails_when_connection_drops(
+    panel: FakePanel, client: p.ClientAMT
+) -> None:
+    """A request already sent fails right away, not after the 10 s timeout."""
+    await wait_for(panel.connected.is_set)
+    panel.silent = True
+    task = asyncio.create_task(client.status())
+    await wait_for(lambda: bool(panel.requests))
+    panel.writer.close()  # type: ignore[union-attr]
+    async with asyncio.timeout(1):
+        with pytest.raises(p.ConnectionLostError, match="IncompleteReadError"):
+            await task
