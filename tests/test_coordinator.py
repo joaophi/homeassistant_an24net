@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from time import monotonic as real_monotonic
 from unittest.mock import patch
 
 import pytest
@@ -13,13 +14,19 @@ from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.intelbras.const import DOMAIN
-from custom_components.intelbras.protocol import PanelBusyError, WrongPasswordError
+from custom_components.intelbras.protocol import (
+    PanelBusyError,
+    PanelNotConnectedError,
+    WrongPasswordError,
+)
 
 from .conftest import (
+    MAC,
     FakeClient,
     entity_id,
     event,
@@ -28,6 +35,8 @@ from .conftest import (
     push_bytes,
     refresh,
 )
+
+MONOTONIC = "custom_components.intelbras.coordinator.monotonic"
 
 
 def issue_ids(hass: HomeAssistant) -> set[str]:
@@ -224,6 +233,63 @@ async def test_sync_failures_are_not_fatal(
     assert "Failed to fetch event log" in caplog.text
     # Default names
     assert entity_id(hass, BS_DOMAIN, "_zone_01_open") == "binary_sensor.zone_01"
+
+
+async def test_failed_names_retried_after_a_minute(
+    hass: HomeAssistant, client: FakeClient, config_entry: MockConfigEntry
+) -> None:
+    """A failed name read is retried in 60 s, not 30 min (nor host uptime)."""
+    client.sync.side_effect = PanelNotConnectedError("Central não conectada")
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    client.sync.side_effect = client._sync  # pyright: ignore[reportPrivateUsage]
+    client.sync.reset_mock()
+
+    now = real_monotonic()
+    with patch(MONOTONIC, return_value=now + 50):
+        await refresh(hass, config_entry)
+    client.sync.assert_not_awaited()
+
+    with patch(MONOTONIC, return_value=now + 61):
+        await refresh(hass, config_entry)
+    assert client.sync.await_count == 4
+
+
+async def test_late_names_rename_devices(
+    hass: HomeAssistant, client: FakeClient, config_entry: MockConfigEntry
+) -> None:
+    """Names read after setup rename the existing devices, keeping user names."""
+    client.sync.side_effect = PanelNotConnectedError("Central não conectada")
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = dr.async_get(hass)
+
+    def device(identifier: str) -> dr.DeviceEntry:
+        found = registry.async_get_device_by_identifier(
+            (DOMAIN, identifier), config_entry.entry_id
+        )
+        assert found is not None
+        return found
+
+    assert device(MAC).name == "AN24Net"
+    assert device(f"{MAC}_zone_01").name == "Zone 01"
+    registry.async_update_device(device(f"{MAC}_zone_02").id, name_by_user="Minha")
+    zone1 = entity_id(hass, BS_DOMAIN, "_zone_01_open")
+    assert hass.states.get(zone1).attributes["friendly_name"] == "Zone 01"
+
+    client.sync.side_effect = client._sync  # pyright: ignore[reportPrivateUsage]
+    with patch(MONOTONIC, return_value=real_monotonic() + 61):
+        await refresh(hass, config_entry)
+
+    assert device(MAC).name == "ANM 24 NET"
+    assert device(f"{MAC}_zone_01").name == "Sala"
+    assert device(f"{MAC}_zone_02").name == "Cozinha"
+    assert device(f"{MAC}_zone_02").name_by_user == "Minha"
+    assert device(f"{MAC}_zone_03").name == "Garagem"
+    assert hass.states.get(zone1).attributes["friendly_name"] == "Sala"
 
 
 async def test_setup_retries_when_panel_unreachable(

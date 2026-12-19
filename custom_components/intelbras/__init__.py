@@ -41,6 +41,7 @@ async def async_setup_entry(
         config_entry_id=entry.entry_id, device_info=coordinator.device_info
     )
     coordinator.hub_device_id = hub.id
+    coordinator.entry_id = entry.entry_id
     _remove_stale_zone_devices(hass, entry, coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

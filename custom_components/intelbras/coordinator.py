@@ -10,6 +10,7 @@ from typing import TypedDict, override
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import (
     CONNECTION_NETWORK_MAC,
     DeviceInfo,
@@ -35,6 +36,9 @@ from .protocol import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+MESSAGES_RESYNC = 1800  # s, refresh names after a successful read
+MESSAGES_RETRY = 60  # s, retry after a failed read (e.g. panel not connected yet)
 
 
 class Messages(TypedDict):
@@ -66,10 +70,11 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
         }
         self.__events: list[EventRecord] = []
         self.__last_failed = False
-        self.__messages_last_sync = 0.0
+        self.__messages_next_sync = 0.0
         self.__low_battery_zones: set[int] | None = None
         self.rf_failure_zones: set[int] = set()
         self.hub_device_id: str | None = None
+        self.entry_id: str | None = None  # set by setup once the devices exist
         self.client.on_push = self._handle_push
 
     @callback
@@ -283,13 +288,41 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
                 data = await self.client.sync(SYNC_ZONE, bytes(indexes))
                 zones.extend(data)
 
-            self.__messages = {
+            messages: Messages = {
                 "name": name,
                 "zones": zones,
             }
-            self.__messages_last_sync = monotonic()
         except Exception as ex:  # noqa: BLE001 - best effort, defaults are fine
+            self.__messages_next_sync = monotonic() + MESSAGES_RETRY
             _LOGGER.warning("Failed to fetch device names, using defaults: %r", ex)
+            return
+
+        self.__messages_next_sync = monotonic() + MESSAGES_RESYNC
+        if messages != self.__messages:
+            self.__messages = messages
+            self._update_device_names()
+
+    @callback
+    def _update_device_names(self) -> None:
+        """Rename the panel and zone devices that already exist.
+
+        Device names only come from DeviceInfo when the entities are created, so
+        names read later (panel not connected at startup, renamed on the panel)
+        would otherwise only show up after a reload. A name set in HA by the user
+        (name_by_user) is a separate field and is left alone.
+        """
+        if self.entry_id is None:  # first read at setup: no devices yet
+            return
+        registry = dr.async_get(self.hass)
+        names = {(DOMAIN, self.mac): self.__messages["name"]}
+        for index in range(24):
+            names[self.zone_identifier(index)] = self._zone_name(index + 1)
+        for identifier, name in names.items():
+            if device := registry.async_get_device_by_identifier(
+                identifier, self.entry_id
+            ):
+                # pyright can't type HA's PEP 661 `Undefined` sentinel yet (HA 2026.12+).
+                registry.async_update_device(device.id, name=name)  # pyright: ignore[reportUnknownMemberType]
 
     async def _sync_events(self, status: Status | None = None) -> None:
         """Fetch event log and scan for unresolved issues."""
@@ -329,7 +362,7 @@ class AMTCoordinator(DataUpdateCoordinator[Data]):
             _LOGGER.info("Connection recovered, re-fetching events and messages")
             await self._sync_messages()
             await self._sync_events(data)
-        elif monotonic() - self.__messages_last_sync > 1800:
+        elif monotonic() >= self.__messages_next_sync:
             await self._sync_messages()
 
         current_low_battery = {
